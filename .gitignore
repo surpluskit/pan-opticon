@@ -1,0 +1,10 @@
+# Collected data never goes in git: it is large, and this repository is public.
+data/
+*.sqlite
+*.zip
+.env
+__pycache__/
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/

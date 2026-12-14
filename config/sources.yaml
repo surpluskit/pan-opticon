@@ -1,0 +1,288 @@
+# Source registry for pan-opticon.
+#
+# Every source from the collection plan is listed here, automated or not, so
+# the registry doubles as the coverage checklist.
+#
+#   method:   socrata | openleg | legiscan | manual | foil
+#   cadence:  daily | weekly | bimonthly | yearly
+#   key:      fields that identify one record (for change detection). Field
+#             names marked `verified: false` come from the plan, not from the
+#             live dataset page; confirm them before relying on the key.
+#
+# Socrata ids come from the plan, which took them from the data.gov catalog.
+# Confirm each dataset's columns and cadence on its own page before building
+# loaders on top of it.
+
+sources:
+
+  # ---------------------------------------------------------------- state
+  dos_all_filings:
+    title: "Corporations and Other Entities: All Filings"
+    area: [statewide]
+    layer: companies
+    method: socrata
+    domain: data.ny.gov
+    dataset: 63wc-4exh
+    cadence: daily
+    key: []                     # unverified; falls back to row hash
+    verified: false
+    terms: https://ny.github.io/open-data-handbook/publicuse.html
+
+  dos_active_corporations:
+    title: "Active Corporations: Beginning 1800"
+    area: [statewide]
+    layer: companies
+    method: socrata
+    domain: data.ny.gov
+    dataset: n9v6-gdp6
+    cadence: daily
+    key: [dos_id]               # unverified column name
+    verified: false
+    terms: https://ny.github.io/open-data-handbook/publicuse.html
+
+  ethics_lobbying_bimonthly:
+    title: "Lobbyist Bi-Monthly Reports: Beginning 2019 (NYS Ethics Commission)"
+    area: [statewide, local-over-threshold]
+    layer: lobbying
+    method: socrata
+    domain: data.ny.gov
+    dataset: t9kf-dqbc
+    cadence: bimonthly
+    key: []
+    verified: false
+    notes: "Five more Ethics Commission datasets are listed at https://ethics.ny.gov/public-data; add their ids here."
+
+  openleg_bills:
+    title: "NY Senate Open Legislation API: bill updates"
+    area: [statewide]
+    layer: bills
+    method: openleg
+    base_url: https://legislation.nysenate.gov/api/3
+    cadence: daily
+    env_key: OPENLEG_API_KEY
+    rate_limit: "10 requests/second, 4 concurrent"
+
+  legiscan_ny:
+    title: "LegiScan NY datasets (backfill)"
+    area: [statewide]
+    layer: bills
+    method: legiscan
+    base_url: https://api.legiscan.com/
+    state: NY
+    cadence: weekly
+    env_key: LEGISCAN_API_KEY
+    license: "CC BY 4.0 - credit LegiScan wherever this data is shown"
+
+  boe_campaign_finance:
+    title: "NYS Board of Elections campaign finance bulk download"
+    area: [statewide, nassau, suffolk]
+    layer: campaign_finance
+    method: manual
+    url: https://publicreporting.elections.ny.gov/DownloadCampaignFinanceData/DownloadCampaignFinanceData
+    cadence: daily
+    notes: "Zipped CSV by year and report type. File URLs are behind a form; record them here once confirmed."
+
+  osc_open_book:
+    title: "Open Book New York (State Comptroller)"
+    area: [statewide]
+    layer: contracts
+    method: manual
+    url: https://www.osc.ny.gov/open-book-new-york
+    cadence: daily
+
+  dos_ucc:
+    title: "DOS UCC search"
+    area: [statewide]
+    layer: companies
+    method: manual
+    url: https://dos.ny.gov/ucc-frequently-asked-questions
+    cadence: weekly
+    cost: "$300/month for new filing images; $5 per copy"
+
+  # ---------------------------------------------------------------- NYC (Kings, Queens)
+  acris_master:
+    title: "ACRIS Real Property Master"
+    area: [kings, queens]
+    layer: property
+    method: socrata
+    domain: data.cityofnewyork.us
+    dataset: bnx9-e6tj
+    cadence: daily
+    key: [document_id]
+    verified: false
+    filter: "recorded_borough in ('3','4')"   # 3 = Brooklyn/Kings, 4 = Queens; unverified
+    terms: https://www.nyc.gov/html/data/terms.html
+
+  acris_parties:
+    title: "ACRIS Real Property Parties"
+    area: [kings, queens]
+    layer: property
+    method: socrata
+    domain: data.cityofnewyork.us
+    dataset: 636b-3b5g
+    cadence: daily
+    key: []
+    verified: false
+
+  acris_legals:
+    title: "ACRIS Real Property Legals"
+    area: [kings, queens]
+    layer: property
+    method: socrata
+    domain: data.cityofnewyork.us
+    dataset: 8h5j-fqxa
+    cadence: daily
+    key: []
+    verified: false
+    notes: "References, Remarks and the code tables still need their dataset ids."
+
+  nyc_elobbyist:
+    title: "NYC City Clerk eLobbyist data"
+    area: [kings, queens]
+    layer: lobbying
+    method: socrata
+    domain: data.cityofnewyork.us
+    dataset: fmf3-knd8
+    cadence: bimonthly
+    key: []
+    verified: false
+
+  nyc_council_legistar:
+    title: "NYC Council Legistar Web API"
+    area: [kings, queens]
+    layer: bills
+    method: manual
+    url: https://council.nyc.gov/legislation/api
+    cadence: daily
+    env_key: LEGISTAR_TOKEN
+    notes: "Token by email request. Collector to be written once a token is issued."
+
+  nyc_pluto:
+    title: "PLUTO / MapPLUTO"
+    area: [kings, queens]
+    layer: property
+    method: manual
+    url: https://www.nyc.gov/site/planning/data-maps/open-data/dwn-pluto-mappluto.page
+    cadence: yearly
+
+  nyc_dof_assessment:
+    title: "DOF property valuation and assessment"
+    area: [kings, queens]
+    layer: property
+    method: manual
+    url: https://catalog.data.gov/dataset/property-valuation-and-assessment-data-d0d39
+    cadence: yearly
+
+  nyc_rolling_sales:
+    title: "DOF rolling sales"
+    area: [kings, queens]
+    layer: property
+    method: manual
+    url: https://www.nyc.gov/site/finance/property/property-rolling-sales-data.page
+    cadence: weekly
+
+  nyc_cfb:
+    title: "NYC Campaign Finance Board data library"
+    area: [kings, queens]
+    layer: campaign_finance
+    method: manual
+    url: https://nyccfb.info/follow-the-money/data-library/
+    cadence: weekly
+
+  nyc_checkbook:
+    title: "Checkbook NYC"
+    area: [kings, queens]
+    layer: contracts
+    method: manual
+    url: https://catalog.data.gov/dataset/checkbook-nyc-2-0
+    cadence: daily
+
+  nyc_doing_business:
+    title: "NYC Doing Business Database"
+    area: [kings, queens]
+    layer: companies
+    method: foil
+    url: https://www.nyc.gov/site/mocs/opportunities/dba.page
+    cadence: yearly
+    foil_request: nyc-mocs-doing-business
+
+  # ---------------------------------------------------------------- Long Island
+  nys_tax_parcels:
+    title: "NYS tax parcels (Suffolk; Nassau not included)"
+    area: [suffolk, kings, queens]
+    layer: property
+    method: manual
+    url: https://gis.ny.gov/parcels
+    cadence: yearly
+
+  nassau_land_records:
+    title: "Nassau County Clerk land records"
+    area: [nassau]
+    layer: property
+    method: foil
+    url: https://www.nassaucountyny.gov/3998/Land-Records
+    cadence: yearly
+    foil_request: nassau-clerk-land-records
+    notes: "Search site only. Do not scrape; it refused automated access."
+
+  nassau_assessment:
+    title: "Nassau Department of Assessment roll"
+    area: [nassau]
+    layer: property
+    method: foil
+    cadence: yearly
+    foil_request: nassau-assessment-roll
+
+  nassau_legislature_agendas:
+    title: "Nassau County Legislature Agenda Center"
+    area: [nassau]
+    layer: bills
+    method: manual
+    url: https://www.nassaucountyny.gov/3526/Agenda-Center
+    cadence: weekly
+    foil_request: nassau-legislature-docket
+    notes: "RSS + PDF packets. No status field; parse packets."
+
+  nassau_checkbook:
+    title: "Nassau County Checkbook and Contracts"
+    area: [nassau]
+    layer: contracts
+    method: manual
+    url: https://www.nassaucountyny.gov/4777/County-Checkbook-and-County-Contracts
+    cadence: weekly
+
+  suffolk_clerk_land_records:
+    title: "Suffolk County Clerk kiosk"
+    area: [suffolk]
+    layer: property
+    method: foil
+    url: https://suffolkcountyny.gov/Departments/CountyClerk/OnlineRecords
+    cadence: yearly
+    foil_request: suffolk-clerk-land-records
+    notes: "Use and Dissemination Agreement must be read before any bulk use."
+
+  suffolk_areis:
+    title: "Suffolk RPTSA AREIS"
+    area: [suffolk]
+    layer: property
+    method: manual
+    url: https://suffolkcountyny.gov/Departments/Real-Property-Tax-Service-Agency/Products/AREIS-On-The-Internet
+    cadence: yearly
+    cost: "$500/year; licensing decision pending"
+
+  suffolk_legislature_resolutions:
+    title: "Suffolk County Legislature resolution search"
+    area: [suffolk]
+    layer: bills
+    method: manual
+    url: https://apps2.suffolkcountyny.gov/legislature/ressearch/
+    cadence: weekly
+    notes: "No status field; parse PDFs. Enacted local laws are on eCode360."
+
+  suffolk_contracts:
+    title: "Suffolk County contracts"
+    area: [suffolk]
+    layer: contracts
+    method: foil
+    cadence: yearly
+    foil_request: suffolk-contracts

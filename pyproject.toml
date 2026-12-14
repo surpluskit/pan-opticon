@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pan-opticon"
+version = "0.1.0"
+description = "Collect and join NY public records (Nassau, Suffolk, Kings, Queens) on how businesses and people deal with state and local government."
+requires-python = ">=3.11"
+dependencies = ["requests>=2.31", "PyYAML>=6", "click>=8.1"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.5"]
+
+[project.scripts]
+panopticon = "panopticon.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+panopticon = ["db/*.sql"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
