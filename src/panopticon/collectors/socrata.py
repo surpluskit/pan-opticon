@@ -39,6 +39,7 @@ class SocrataCollector(Collector):
         run_at = utcnow()
         stamp = run_at.strftime("%H%M%S")
 
+        page_size = int(self.source.get("page_size") or PAGE_SIZE)
         snapshots: list[Snapshot] = []
         newest = since
         offset = 0
@@ -47,7 +48,7 @@ class SocrataCollector(Collector):
             params = {
                 "$select": ":*, *",
                 "$order": ":id",
-                "$limit": PAGE_SIZE,
+                "$limit": page_size,
                 "$offset": offset,
             }
             if where:
@@ -73,9 +74,9 @@ class SocrataCollector(Collector):
                 ts = row.get(":updated_at")
                 if ts and (newest is None or ts > newest):
                     newest = ts
-            if len(rows) < PAGE_SIZE:
+            if len(rows) < page_size:
                 break
-            offset += PAGE_SIZE
+            offset += page_size
 
         # Only advance the watermark after a complete pull.
         complete = max_pages is None or page < max_pages

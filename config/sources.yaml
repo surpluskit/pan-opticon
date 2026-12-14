@@ -24,8 +24,12 @@ sources:
     domain: data.ny.gov
     dataset: 63wc-4exh
     cadence: daily
-    key: []                     # unverified; falls back to row hash
-    verified: false
+    # corpid_num is the DOS ID and film_num numbers the filing, but together they
+    # are not unique: mergers have one row per constituent (corpid_num empty),
+    # and some filings repeat with different dates. Filings are an append-only
+    # log, so the content hash is the key.
+    key: []
+    verified: true              # columns checked 2026-12-14; ~21.2M rows
     terms: https://ny.github.io/open-data-handbook/publicuse.html
 
   dos_active_corporations:
@@ -36,8 +40,8 @@ sources:
     domain: data.ny.gov
     dataset: n9v6-gdp6
     cadence: daily
-    key: [dos_id]               # unverified column name
-    verified: false
+    key: [dos_id]
+    verified: true              # columns checked 2026-12-14; includes process, chairman, registered agent and location addresses
     terms: https://ny.github.io/open-data-handbook/publicuse.html
 
   ethics_lobbying_bimonthly:
@@ -48,8 +52,9 @@ sources:
     domain: data.ny.gov
     dataset: t9kf-dqbc
     cadence: bimonthly
-    key: []
-    verified: false
+    key: [unique_id]
+    verified: true              # columns checked 2026-12-14. Bill numbers: focus_identifying_number; subjects: lobbying_subjects
+    timeout_note: "Slow API: some queries time out or drop the connection; retry, and keep page sizes moderate."
     notes: "Five more Ethics Commission datasets are listed at https://ethics.ny.gov/public-data; add their ids here."
 
   openleg_bills:
@@ -109,8 +114,8 @@ sources:
     dataset: bnx9-e6tj
     cadence: daily
     key: [document_id]
-    verified: false
-    filter: "recorded_borough in ('3','4')"   # 3 = Brooklyn/Kings, 4 = Queens; unverified
+    verified: true              # columns checked 2026-12-14
+    filter: "recorded_borough in ('3','4')"   # 3 = Brooklyn/Kings, 4 = Queens (values 1-4 present)
     terms: https://www.nyc.gov/html/data/terms.html
 
   acris_parties:
@@ -121,8 +126,9 @@ sources:
     domain: data.cityofnewyork.us
     dataset: 636b-3b5g
     cadence: daily
-    key: []
-    verified: false
+    key: [document_id, party_type, name, address_1]
+    verified: true              # columns checked 2026-12-14
+    notes: "No borough column: this pulls all of NYC. Keep Kings/Queens rows by joining document_id to acris_master or acris_legals."
 
   acris_legals:
     title: "ACRIS Real Property Legals"
@@ -132,8 +138,9 @@ sources:
     domain: data.cityofnewyork.us
     dataset: 8h5j-fqxa
     cadence: daily
-    key: []
-    verified: false
+    key: [document_id, borough, block, lot, unit]
+    verified: true              # columns checked 2026-12-14
+    filter: "borough in ('3','4')"
     notes: "References, Remarks and the code tables still need their dataset ids."
 
   nyc_elobbyist:
@@ -144,8 +151,8 @@ sources:
     domain: data.cityofnewyork.us
     dataset: fmf3-knd8
     cadence: bimonthly
-    key: []
-    verified: false
+    key: []                     # no single id; periodic_id/registration_id/client_id/lobbyist_id combination still to check
+    verified: false             # columns checked 2026-12-14, key not yet
 
   nyc_council_legistar:
     title: "NYC Council Legistar Web API"

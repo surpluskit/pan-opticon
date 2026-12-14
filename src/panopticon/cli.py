@@ -48,7 +48,8 @@ def sources(layer: str | None, automated: bool) -> None:
 @click.argument("source_ids", nargs=-1)
 @click.option("--cadence", help="Pull every automated source with this cadence.")
 @click.option("--max-pages", type=int, help="Stop after N pages (testing). The watermark is not advanced.")
-def pull(source_ids: tuple[str, ...], cadence: str | None, max_pages: int | None) -> None:
+@click.option("--page-size", type=int, help="Rows per page for Socrata sources (default 50000).")
+def pull(source_ids: tuple[str, ...], cadence: str | None, max_pages: int | None, page_size: int | None) -> None:
     """Pull sources into dated raw snapshots."""
     registry = load_registry()
     targets = list(source_ids)
@@ -66,6 +67,8 @@ def pull(source_ids: tuple[str, ...], cadence: str | None, max_pages: int | None
         if collector_cls is None:
             click.echo(f"{sid}: method {src.method} has no collector; skipped", err=True)
             continue
+        if page_size:
+            src.options["page_size"] = page_size
         try:
             snaps = collector_cls(src, store).run(max_pages=max_pages)
         except MissingCredential as exc:

@@ -13,7 +13,10 @@ entities everything joins to), Long Island last (FOIL and PDF parsing).
 - [x] Record store and daily change list
 - [x] Name, address and bill-number normalization with tests
 - [ ] Get keys: Open Legislation, LegiScan, Socrata app token; request a Legistar token by email
-- [ ] Confirm columns and cadence on each dataset page; set `key` fields and flip `verified: true`
+- [x] Network access to data.ny.gov, NYC Open Data, Open Legislation, LegiScan (environment `pan-opticon`)
+- [x] Confirm columns on each Socrata dataset and set `key` fields (all but eLobbyist done 2026-12-14)
+- [x] Live smoke test: 1,000 rows from each Socrata source pulled, ingested, change list produced
+- [ ] Pick a record key for eLobbyist
 - [ ] Add ids for the other five Ethics Commission datasets, the DOS status and name history datasets, and ACRIS References, Remarks and code tables
 - [ ] First full pulls: DOS All Filings, Active Corporations, Ethics lobbying, ACRIS (Kings, Queens), eLobbyist
 - [ ] Board of Elections bulk files: record the zip URLs, add a file collector
