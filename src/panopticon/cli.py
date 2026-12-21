@@ -87,13 +87,14 @@ def pull(source_ids: tuple[str, ...], cadence: str | None, max_pages: int | None
 
 @main.command()
 @click.argument("source_ids", nargs=-1)
-def ingest(source_ids: tuple[str, ...]) -> None:
+@click.option("--baseline", is_flag=True, help="First full load: store records without adding them to the change list.")
+def ingest(source_ids: tuple[str, ...], baseline: bool) -> None:
     """Load new raw snapshots into the record store and change list."""
     registry = load_registry()
     store = RawStore()
     conn = connect(_db_path())
     for sid in source_ids or [s.id for s in registry.values() if s.automated]:
-        for snap, total, new, changed in ingest_pending(conn, store, registry[sid]):
+        for snap, total, new, changed in ingest_pending(conn, store, registry[sid], baseline):
             click.echo(f"{sid}: {snap.path}: {total} records, {new} new, {changed} changed")
 
 

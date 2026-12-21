@@ -15,16 +15,22 @@ def socrata_source(**opts):
                   options={"domain": "data.example.gov", "dataset": "abcd-1234", **opts})
 
 
-def test_socrata_pages_and_watermark(store, fake_session, monkeypatch):
+def test_socrata_keyset_pages_and_watermark(store, fake_session, monkeypatch):
     monkeypatch.setattr(socrata_mod, "PAGE_SIZE", 2)
-    page1 = [{":updated_at": "2026-01-01T00:00:00.000Z", "a": 1}, {":updated_at": "2026-01-03T00:00:00.000Z", "a": 2}]
-    page2 = [{":updated_at": "2026-01-02T00:00:00.000Z", "a": 3}]
+    page1 = [{":id": "row-a", ":updated_at": "2026-01-01T00:00:00.000Z", "a": 1},
+             {":id": "row-b", ":updated_at": "2026-01-03T00:00:00.000Z", "a": 2}]
+    page2 = [{":id": "row-c", ":updated_at": "2026-01-02T00:00:00.000Z", "a": 3}]
     session = fake_session([page1, page2])
     snaps = SocrataCollector(socrata_source(filter="borough = '3'"), store, session).run()
     assert [s.rows for s in snaps] == [2, 1]
-    assert session.calls[1][1]["$offset"] == 2
+    assert snaps[0].path.endswith(".json.gz")
     assert session.calls[0][1]["$where"] == "(borough = '3')"
-    assert store.get_state("t")["updated_at"] == "2026-01-03T00:00:00.000Z"
+    assert session.calls[1][1]["$where"] == "(borough = '3') AND :id > 'row-b'"
+    assert "$offset" not in session.calls[1][1]
+    state = store.get_state("t")
+    assert state["updated_at"] == "2026-01-03T00:00:00.000Z"
+    assert "resume" not in state
+    assert socrata_mod.rows_from_snapshot((store.root / snaps[1].path).read_bytes()) == page2
 
     # Next run is incremental.
     session2 = fake_session([[]])
@@ -32,11 +38,21 @@ def test_socrata_pages_and_watermark(store, fake_session, monkeypatch):
     assert session2.calls[0][1]["$where"] == "(borough = '3') AND :updated_at > '2026-01-03T00:00:00.000Z'"
 
 
-def test_socrata_partial_run_keeps_watermark(store, fake_session, monkeypatch):
+def test_socrata_resumes_after_interruption(store, fake_session, monkeypatch):
     monkeypatch.setattr(socrata_mod, "PAGE_SIZE", 1)
-    session = fake_session([[{":updated_at": "2026-01-01", "a": 1}]])
-    SocrataCollector(socrata_source(), store, session).run(max_pages=1)
-    assert store.get_state("t") == {}
+    first = fake_session([[{":id": "row-a", ":updated_at": "2026-01-05", "a": 1}]])
+    SocrataCollector(socrata_source(), store, first).run(max_pages=1)
+    state = store.get_state("t")
+    assert "updated_at" not in state  # not complete yet
+    assert state["resume"]["after_id"] == "row-a"
+
+    second = fake_session([[{":id": "row-b", ":updated_at": "2026-01-04", "a": 2}], []])
+    snaps = SocrataCollector(socrata_source(), store, second).run()
+    assert second.calls[0][1]["$where"] == ":id > 'row-a'"
+    assert snaps[0].path.endswith("page-00002.json.gz")
+    final = store.get_state("t")
+    assert final["updated_at"] == "2026-01-05"
+    assert "resume" not in final
 
 
 def test_openleg_paginates_and_hides_key(store, fake_session, monkeypatch):

@@ -1,12 +1,17 @@
 """Socrata (SODA 2.x) collector for data.ny.gov and data.cityofnewyork.us.
 
 Pulls are incremental on the system field :updated_at. The first run pulls
-the whole dataset (for ACRIS that is tens of millions of rows; run it once,
-off-hours). Each page is stored raw as JSON.
+the whole dataset (DOS All Filings is ~21M rows; ACRIS is similar).
+
+Paging is keyset on :id (`:id > last`), which stays fast at any depth,
+unlike $offset. Progress is checkpointed after every page, so an interrupted
+pull resumes where it stopped instead of starting over. Pages are stored as
+gzipped JSON.
 """
 
 from __future__ import annotations
 
+import gzip
 import json
 import os
 
@@ -20,12 +25,14 @@ class SocrataCollector(Collector):
     def url(self) -> str:
         return f"https://{self.source.get('domain')}/resource/{self.source.get('dataset')}.json"
 
-    def build_where(self, since: str | None) -> str | None:
+    def build_where(self, since: str | None, after_id: str | None = None) -> str | None:
         clauses = []
         if self.source.get("filter"):
             clauses.append(f"({self.source.get('filter')})")
         if since:
             clauses.append(f":updated_at > '{since}'")
+        if after_id:
+            clauses.append(f":id > '{after_id}'")
         return " AND ".join(clauses) or None
 
     def run(self, max_pages: int | None = None) -> list[Snapshot]:
@@ -34,36 +41,36 @@ class SocrataCollector(Collector):
             self.session.headers["X-App-Token"] = token
 
         state = self.store.get_state(self.source.id)
-        since = state.get("updated_at")
-        where = self.build_where(since)
+        resume = state.get("resume") or {}
+        since = resume.get("since", state.get("updated_at"))
+        after_id = resume.get("after_id")
+        newest = resume.get("newest", since)
+        page = resume.get("pages", 0)
+        page_size = int(self.source.get("page_size") or PAGE_SIZE)
+
         run_at = utcnow()
         stamp = run_at.strftime("%H%M%S")
-
-        page_size = int(self.source.get("page_size") or PAGE_SIZE)
         snapshots: list[Snapshot] = []
-        newest = since
-        offset = 0
-        page = 0
-        while max_pages is None or page < max_pages:
-            params = {
-                "$select": ":*, *",
-                "$order": ":id",
-                "$limit": page_size,
-                "$offset": offset,
-            }
+        pages_this_run = 0
+        complete = False
+        while max_pages is None or pages_this_run < max_pages:
+            params = {"$select": ":*, *", "$order": ":id", "$limit": page_size}
+            where = self.build_where(since, after_id)
             if where:
                 params["$where"] = where
-            resp = self.session.get(self.url(), params=params, timeout=300)
+            resp = self.session.get(self.url(), params=params, timeout=600)
             resp.raise_for_status()
             rows = resp.json()
             if not rows:
+                complete = True
                 break
             page += 1
+            pages_this_run += 1
             snapshots.append(
                 self.store.write(
                     self.source.id,
-                    f"{stamp}-page-{page:05d}.json",
-                    resp.content,
+                    f"{stamp}-page-{page:05d}.json.gz",
+                    gzip.compress(resp.content),
                     url=self.url(),
                     rows=len(rows),
                     params={k: str(v) for k, v in params.items()},
@@ -74,16 +81,26 @@ class SocrataCollector(Collector):
                 ts = row.get(":updated_at")
                 if ts and (newest is None or ts > newest):
                     newest = ts
+            after_id = rows[-1][":id"]
             if len(rows) < page_size:
+                complete = True
                 break
-            offset += page_size
+            # Checkpoint: a crash or --max-pages stop resumes from here.
+            self.store.set_state(
+                self.source.id,
+                {**state, "resume": {"since": since, "after_id": after_id, "newest": newest, "pages": page}},
+            )
 
-        # Only advance the watermark after a complete pull.
-        complete = max_pages is None or page < max_pages
-        if complete and newest and newest != since:
-            self.store.set_state(self.source.id, {**state, "updated_at": newest, "last_run": run_at.isoformat()})
+        if complete:
+            done = {k: v for k, v in state.items() if k != "resume"}
+            if newest:
+                done["updated_at"] = newest
+            done["last_run"] = run_at.isoformat()
+            self.store.set_state(self.source.id, done)
         return snapshots
 
 
 def rows_from_snapshot(content: bytes) -> list[dict]:
+    if content[:2] == b"\x1f\x8b":
+        content = gzip.decompress(content)
     return json.loads(content)

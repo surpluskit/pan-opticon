@@ -20,6 +20,7 @@ from pathlib import Path
 
 from ..collectors.legiscan import bills_from_zip
 from ..collectors.openleg import items_from_snapshot
+from ..collectors.socrata import rows_from_snapshot
 from ..config import Source
 from ..storage import RawStore, Snapshot, utcnow
 
@@ -59,6 +60,8 @@ IGNORED_FIELDS = {":id", ":created_at", ":updated_at", ":version"}
 def connect(path: Path | str) -> sqlite3.Connection:
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(path)
+    conn.execute("PRAGMA journal_mode = WAL")
+    conn.execute("PRAGMA synchronous = NORMAL")
     conn.executescript(SCHEMA)
     return conn
 
@@ -87,7 +90,7 @@ def record_key(record: dict, key_fields: list[str], row_hash: str) -> str:
 
 def records_in(source: Source, content: bytes, name: str) -> Iterator[dict]:
     if source.method == "socrata":
-        yield from json.loads(content)
+        yield from rows_from_snapshot(content)
     elif source.method == "openleg":
         yield from items_from_snapshot(json.loads(content))
     elif source.method == "legiscan" and name.endswith(".zip"):
@@ -101,9 +104,18 @@ def default_key(source: Source) -> list[str]:
 
 
 def ingest_records(
-    conn: sqlite3.Connection, source: Source, records: Iterable[dict], snapshot_path: str, seen_at: str
+    conn: sqlite3.Connection,
+    source: Source,
+    records: Iterable[dict],
+    snapshot_path: str,
+    seen_at: str,
+    baseline: bool = False,
 ) -> tuple[int, int, int]:
-    """Upsert records; return (total, new, changed)."""
+    """Upsert records; return (total, new, changed).
+
+    With baseline=True nothing goes to the change list: use it for a source's
+    first full load, which would otherwise list every record as new.
+    """
     keys = default_key(source)
     total = new = changed = 0
     cur = conn.cursor()
@@ -120,10 +132,11 @@ def ingest_records(
                 "INSERT INTO records VALUES (?, ?, ?, ?, ?, ?, ?)",
                 (source.id, k, h, payload, seen_at, seen_at, snapshot_path),
             )
-            cur.execute(
-                "INSERT INTO changes (source, record_key, change, seen_at, snapshot) VALUES (?, ?, 'new', ?, ?)",
-                (source.id, k, seen_at, snapshot_path),
-            )
+            if not baseline:
+                cur.execute(
+                    "INSERT INTO changes (source, record_key, change, seen_at, snapshot) VALUES (?, ?, 'new', ?, ?)",
+                    (source.id, k, seen_at, snapshot_path),
+                )
             new += 1
         elif row[0] != h:
             cur.execute(
@@ -131,10 +144,11 @@ def ingest_records(
                 "WHERE source = ? AND record_key = ?",
                 (h, payload, seen_at, snapshot_path, source.id, k),
             )
-            cur.execute(
-                "INSERT INTO changes (source, record_key, change, seen_at, snapshot) VALUES (?, ?, 'changed', ?, ?)",
-                (source.id, k, seen_at, snapshot_path),
-            )
+            if not baseline:
+                cur.execute(
+                    "INSERT INTO changes (source, record_key, change, seen_at, snapshot) VALUES (?, ?, 'changed', ?, ?)",
+                    (source.id, k, seen_at, snapshot_path),
+                )
             changed += 1
         else:
             cur.execute(
@@ -143,7 +157,9 @@ def ingest_records(
     return total, new, changed
 
 
-def ingest_pending(conn: sqlite3.Connection, store: RawStore, source: Source) -> list[tuple[Snapshot, int, int, int]]:
+def ingest_pending(
+    conn: sqlite3.Connection, store: RawStore, source: Source, baseline: bool = False
+) -> list[tuple[Snapshot, int, int, int]]:
     """Ingest every snapshot of `source` not ingested yet, oldest first."""
     done = {r[0] for r in conn.execute("SELECT path FROM ingested_snapshots WHERE source = ?", (source.id,))}
     results = []
@@ -153,7 +169,7 @@ def ingest_pending(conn: sqlite3.Connection, store: RawStore, source: Source) ->
         content = (store.root / snap.path).read_bytes()
         with conn:
             total, new, changed = ingest_records(
-                conn, source, records_in(source, content, snap.path), snap.path, snap.fetched_at
+                conn, source, records_in(source, content, snap.path), snap.path, snap.fetched_at, baseline
             )
             conn.execute(
                 "INSERT INTO ingested_snapshots VALUES (?, ?, ?, ?, ?)",
