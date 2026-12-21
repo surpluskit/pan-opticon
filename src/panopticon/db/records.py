@@ -15,6 +15,7 @@ from __future__ import annotations
 import hashlib
 import json
 import sqlite3
+import zlib
 from collections.abc import Iterable, Iterator
 from pathlib import Path
 
@@ -29,7 +30,7 @@ CREATE TABLE IF NOT EXISTS records (
     source      TEXT NOT NULL,
     record_key  TEXT NOT NULL,
     row_hash    TEXT NOT NULL,
-    payload     TEXT NOT NULL,
+    payload     BLOB NOT NULL,      -- zlib-compressed JSON
     first_seen  TEXT NOT NULL,
     last_seen   TEXT NOT NULL,
     snapshot    TEXT NOT NULL,
@@ -55,6 +56,14 @@ CREATE TABLE IF NOT EXISTS ingested_snapshots (
 
 # Socrata system fields change on every re-publish; leave them out of the hash.
 IGNORED_FIELDS = {":id", ":created_at", ":updated_at", ":version"}
+
+
+def pack(record: dict) -> bytes:
+    return zlib.compress(json.dumps(record, sort_keys=True, default=str).encode(), 6)
+
+
+def unpack(payload: bytes | str) -> dict:
+    return json.loads(zlib.decompress(payload) if isinstance(payload, bytes) else payload)
 
 
 def connect(path: Path | str) -> sqlite3.Connection:
@@ -126,11 +135,10 @@ def ingest_records(
         row = cur.execute(
             "SELECT row_hash FROM records WHERE source = ? AND record_key = ?", (source.id, k)
         ).fetchone()
-        payload = json.dumps(rec, sort_keys=True, default=str)
         if row is None:
             cur.execute(
                 "INSERT INTO records VALUES (?, ?, ?, ?, ?, ?, ?)",
-                (source.id, k, h, payload, seen_at, seen_at, snapshot_path),
+                (source.id, k, h, pack(rec), seen_at, seen_at, snapshot_path),
             )
             if not baseline:
                 cur.execute(
@@ -142,7 +150,7 @@ def ingest_records(
             cur.execute(
                 "UPDATE records SET row_hash = ?, payload = ?, last_seen = ?, snapshot = ? "
                 "WHERE source = ? AND record_key = ?",
-                (h, payload, seen_at, snapshot_path, source.id, k),
+                (h, pack(rec), seen_at, snapshot_path, source.id, k),
             )
             if not baseline:
                 cur.execute(
@@ -197,5 +205,5 @@ def changes_since(conn: sqlite3.Connection, since: str, sources: list[str] | Non
             "change": change,
             "seen_at": seen_at,
             "snapshot": snapshot,
-            "record": json.loads(payload),
+            "record": unpack(payload),
         }
