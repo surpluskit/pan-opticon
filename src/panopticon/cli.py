@@ -94,6 +94,9 @@ def ingest(source_ids: tuple[str, ...], baseline: bool) -> None:
     store = RawStore()
     conn = connect(_db_path())
     for sid in source_ids or [s.id for s in registry.values() if s.automated]:
+        if registry[sid].get("ingest", True) is False:
+            click.echo(f"{sid}: skipped (ingest: false in sources.yaml; needs its own loader)", err=True)
+            continue
         for snap, total, new, changed in ingest_pending(conn, store, registry[sid], baseline):
             click.echo(f"{sid}: {snap.path}: {total} records, {new} new, {changed} changed")
 

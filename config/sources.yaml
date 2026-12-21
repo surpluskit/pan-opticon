@@ -55,6 +55,11 @@ sources:
     key: [unique_id]
     verified: true              # columns checked 2026-12-14. Bill numbers: focus_identifying_number; subjects: lobbying_subjects
     timeout_note: "Slow API: some queries time out or drop the connection; retry, and keep page sizes moderate."
+    # The dataset is a flattened cross-product: unique_id "<form_submission_id>-i-j-k-..." indexes
+    # each combination of a filing's subjects, parties, expenses and coalition entries, so one filing
+    # becomes many rows (30M+ rows in Dec 2026, ~1.2 KB each in the generic record store). Do not load
+    # it with `ingest`; it needs a loader that rebuilds filings, subjects, parties and bill numbers.
+    ingest: false
     notes: "Five more Ethics Commission datasets are listed at https://ethics.ny.gov/public-data; add their ids here."
 
   openleg_bills:
