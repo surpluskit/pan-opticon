@@ -92,3 +92,22 @@ def test_legiscan_skips_unchanged_sessions(store, fake_session, monkeypatch):
     session2 = fake_session([listing])
     assert LegiScanCollector(src, store, session2).run() == []
     assert len(session2.calls) == 1
+
+
+def test_socrata_retries_dropped_connection(store, fake_session, monkeypatch):
+    import requests
+
+    monkeypatch.setattr(socrata_mod.time, "sleep", lambda s: None)
+    session = fake_session([[]])
+    real_get = session.get
+    calls = {"n": 0}
+
+    def flaky_get(url, params=None, timeout=None):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise requests.exceptions.ChunkedEncodingError("Connection reset by peer")
+        return real_get(url, params=params, timeout=timeout)
+
+    session.get = flaky_get
+    assert SocrataCollector(socrata_source(), store, session).run() == []
+    assert calls["n"] == 2

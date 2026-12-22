@@ -14,6 +14,9 @@ from __future__ import annotations
 import gzip
 import json
 import os
+import time
+
+import requests
 
 from ..storage import Snapshot, utcnow
 from .base import Collector
@@ -34,6 +37,20 @@ class SocrataCollector(Collector):
         if after_id:
             clauses.append(f":id > '{after_id}'")
         return " AND ".join(clauses) or None
+
+    def _fetch(self, params: dict, attempts: int = 5):
+        """GET one page. The session retries status errors; this also retries a
+        connection dropped mid-body, which large Socrata pages hit now and then."""
+        for attempt in range(1, attempts + 1):
+            try:
+                resp = self.session.get(self.url(), params=params, timeout=600)
+                resp.raise_for_status()
+                return resp, resp.json()
+            except (requests.ConnectionError, requests.exceptions.ChunkedEncodingError, ValueError):
+                if attempt == attempts:
+                    raise
+                time.sleep(min(60, 5 * 2**attempt))
+        raise AssertionError("unreachable")
 
     def run(self, max_pages: int | None = None) -> list[Snapshot]:
         token = os.environ.get("SOCRATA_APP_TOKEN")
@@ -58,9 +75,7 @@ class SocrataCollector(Collector):
             where = self.build_where(since, after_id)
             if where:
                 params["$where"] = where
-            resp = self.session.get(self.url(), params=params, timeout=600)
-            resp.raise_for_status()
-            rows = resp.json()
+            resp, rows = self._fetch(params)
             if not rows:
                 complete = True
                 break
