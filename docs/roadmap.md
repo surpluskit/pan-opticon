@@ -17,7 +17,8 @@ entities everything joins to), Long Island last (FOIL and PDF parsing).
 - [x] Confirm columns on each Socrata dataset and set `key` fields (all but eLobbyist done 2026-12-14)
 - [x] Live smoke test: 1,000 rows from each Socrata source pulled, ingested, change list produced
 - [ ] Pick a record key for eLobbyist
-- [x] Full first pull of the state open data datasets (2026-12-21): Active Corporations 4.30M rows, All Filings 21.25M rows (21.21M unique), Ethics lobbying 30M+ rows
+- [x] Full first pull (2026-12-21): Active Corporations 4.30M rows and All Filings 21.25M rows (21.21M unique), both loaded into the record store
+- [ ] Ethics lobbying: ~178M rows per its metadata; 57.1M pulled (page 5,714, checkpoint saved) before stopping for disk space. Finish on a host with room, or pull only the columns the loader needs
 - [ ] Ethics lobbying loader: collapse the cross-product rows into filings, subjects, parties lobbied, expenses and bill numbers (`focus_identifying_number`)
 - [ ] Storage host for the full data: the record store reached 48 GB on a 60 GB disk; move to Postgres or a larger volume before adding ACRIS
 - [ ] Add ids for the other five Ethics Commission datasets, the DOS status and name history datasets, and ACRIS References, Remarks and code tables
