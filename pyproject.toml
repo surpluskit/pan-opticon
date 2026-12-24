@@ -10,7 +10,8 @@ requires-python = ">=3.11"
 dependencies = ["requests>=2.31", "PyYAML>=6", "click>=8.1"]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "ruff>=0.5"]
+pg = ["psycopg[binary]>=3.2"]
+dev = ["pytest>=8", "ruff>=0.5", "psycopg[binary]>=3.2"]
 
 [project.scripts]
 panopticon = "panopticon.cli:main"

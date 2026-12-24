@@ -20,7 +20,8 @@ entities everything joins to), Long Island last (FOIL and PDF parsing).
 - [x] Full first pull (2026-12-21): Active Corporations 4.30M rows and All Filings 21.25M rows (21.21M unique), both loaded into the record store
 - [ ] Ethics lobbying: ~178M rows per its metadata; 57.1M pulled (page 5,714, checkpoint saved) before stopping for disk space. Finish on a host with room, or pull only the columns the loader needs
 - [ ] Ethics lobbying loader: collapse the cross-product rows into filings, subjects, parties lobbied, expenses and bill numbers (`focus_identifying_number`)
-- [ ] Storage host for the full data: the record store reached 48 GB on a 60 GB disk; move to Postgres or a larger volume before adding ACRIS
+- [x] Postgres record store (COPY + set-based merge) and a Docker Compose stack for one machine (docs/pc-setup.md)
+- [ ] Set up on the PC (C:\Automation) and run the first full loads there
 - [ ] Add ids for the other five Ethics Commission datasets, the DOS status and name history datasets, and ACRIS References, Remarks and code tables
 - [ ] First full pulls: DOS All Filings, Active Corporations, Ethics lobbying, ACRIS (Kings, Queens), eLobbyist
 - [ ] Board of Elections bulk files: record the zip URLs, add a file collector

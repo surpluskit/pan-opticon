@@ -57,6 +57,13 @@ panopticon changes --since 2026-12-14
 `--max-pages` is for testing and does not advance the watermark. The first full
 ACRIS pull is tens of millions of rows; run it once, off-hours.
 
+## Running it for real
+
+The full data set needs its own machine. [docs/pc-setup.md](docs/pc-setup.md)
+sets it up on a Windows PC (ARM included) with Docker: Postgres, a snapshots
+folder and a daily refresh. Set `PANOPTICON_DB=postgresql://...` to use
+Postgres outside Docker; without it the record store is a local SQLite file.
+
 ## Ground rules
 
 See [docs/legal.md](docs/legal.md). In short: use bulk copies, never scrape

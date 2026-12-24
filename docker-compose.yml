@@ -1,0 +1,57 @@
+# Runs pan-opticon on one machine: Postgres for records, a folder for raw
+# snapshots, and a pipeline container that refreshes daily.
+#
+#   docker compose up -d db                       # database
+#   docker compose run --rm pipeline panopticon sources
+#   docker compose up -d pipeline                 # daily refresh loop
+#
+# Settings come from .env (copy .env.example). See docs/pc-setup.md.
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: panopticon
+      POSTGRES_USER: panopticon
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    # Tuned for bulk loads. Raw snapshots are the source of truth, so
+    # synchronous_commit=off (lose at most the last second on a crash) is fine.
+    command: >
+      postgres
+      -c shared_buffers=${PG_SHARED_BUFFERS:-4GB}
+      -c effective_cache_size=${PG_CACHE_SIZE:-12GB}
+      -c work_mem=128MB
+      -c maintenance_work_mem=2GB
+      -c max_wal_size=16GB
+      -c checkpoint_timeout=30min
+      -c synchronous_commit=off
+      -c wal_compression=on
+    shm_size: 1g
+    ports:
+      - "127.0.0.1:5432:5432"        # this PC only
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U panopticon -d panopticon"]
+      interval: 10s
+      retries: 10
+
+  pipeline:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PANOPTICON_DB: postgresql://panopticon:${POSTGRES_PASSWORD}@db:5432/panopticon
+      OPENLEG_API_KEY: ${OPENLEG_API_KEY:-}
+      LEGISCAN_API_KEY: ${LEGISCAN_API_KEY:-}
+      SOCRATA_APP_TOKEN: ${SOCRATA_APP_TOKEN:-}
+      LEGISTAR_TOKEN: ${LEGISTAR_TOKEN:-}
+      DAILY_AT_UTC: ${DAILY_AT_UTC:-10:00}
+    volumes:
+      - ${PANOPTICON_DATA_DIR:-./data}:/data   # raw snapshots: dated, gzipped, never rewritten
+
+volumes:
+  pgdata:

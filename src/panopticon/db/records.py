@@ -207,3 +207,29 @@ def changes_since(conn: sqlite3.Connection, since: str, sources: list[str] | Non
             "snapshot": snapshot,
             "record": unpack(payload),
         }
+
+
+class SqliteRecordStore:
+    """The original single-file store: fine for tests and small runs."""
+
+    def __init__(self, path: Path | str):
+        self.conn = connect(path)
+
+    def close(self) -> None:
+        self.conn.close()
+
+    def ingest_pending(self, store: RawStore, source: Source, baseline: bool = False):
+        return ingest_pending(self.conn, store, source, baseline)
+
+    def changes_since(self, since: str, sources: list[str] | None = None) -> Iterator[dict]:
+        return changes_since(self.conn, since, sources)
+
+
+def open_store(target: str | Path):
+    """PANOPTICON_DB value -> record store. postgresql:// URLs use Postgres; anything else is a SQLite path."""
+    target = str(target)
+    if target.startswith(("postgresql://", "postgres://")):
+        from .pg import PgRecordStore
+
+        return PgRecordStore(target)
+    return SqliteRecordStore(target)

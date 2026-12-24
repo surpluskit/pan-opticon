@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 from datetime import UTC, datetime
 
@@ -17,12 +18,12 @@ import click
 
 from .collectors import COLLECTORS, MissingCredential
 from .config import data_dir, load_registry
-from .db.records import changes_since, connect, ingest_pending
+from .db.records import open_store
 from .storage import RawStore
 
 
-def _db_path():
-    return data_dir() / "records.sqlite"
+def _db_target() -> str:
+    return os.environ.get("PANOPTICON_DB") or str(data_dir() / "records.sqlite")
 
 
 @click.group()
@@ -92,12 +93,12 @@ def ingest(source_ids: tuple[str, ...], baseline: bool) -> None:
     """Load new raw snapshots into the record store and change list."""
     registry = load_registry()
     store = RawStore()
-    conn = connect(_db_path())
+    db = open_store(_db_target())
     for sid in source_ids or [s.id for s in registry.values() if s.automated]:
         if registry[sid].get("ingest", True) is False:
             click.echo(f"{sid}: skipped (ingest: false in sources.yaml; needs its own loader)", err=True)
             continue
-        for snap, total, new, changed in ingest_pending(conn, store, registry[sid], baseline):
+        for snap, total, new, changed in db.ingest_pending(store, registry[sid], baseline):
             click.echo(f"{sid}: {snap.path}: {total} records, {new} new, {changed} changed")
 
 
@@ -106,8 +107,8 @@ def ingest(source_ids: tuple[str, ...], baseline: bool) -> None:
 @click.option("--source", "sources_", multiple=True)
 def changes(since: str, sources_: tuple[str, ...]) -> None:
     """Print the change list as JSON lines (what the local model reads)."""
-    conn = connect(_db_path())
-    for item in changes_since(conn, since, list(sources_) or None):
+    db = open_store(_db_target())
+    for item in db.changes_since(since, list(sources_) or None):
         click.echo(json.dumps(item, sort_keys=True))
 
 
