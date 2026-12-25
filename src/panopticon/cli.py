@@ -55,7 +55,12 @@ def pull(source_ids: tuple[str, ...], cadence: str | None, max_pages: int | None
     registry = load_registry()
     targets = list(source_ids)
     if cadence:
-        targets += [s.id for s in registry.values() if s.cadence == cadence and s.automated]
+        # Sources marked `ingest: false` have no loader yet; pull them only by name.
+        targets += [
+            s.id
+            for s in registry.values()
+            if s.cadence == cadence and s.automated and s.get("ingest", True) is not False
+        ]
     if not targets:
         raise click.UsageError("name at least one source or use --cadence")
     store = RawStore()

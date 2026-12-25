@@ -1,0 +1,2 @@
+# These files run inside Linux containers; Git for Windows must not turn them into CRLF.
+* text=auto eol=lf
